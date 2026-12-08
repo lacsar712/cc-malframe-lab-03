@@ -4,9 +4,11 @@
   const title = "压缩层解压";
   async function refresh() {
     const rows = await MF.get(api);
-    MF.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "job_no"]);
+    MF.renderTable(document.getElementById("data-table"), rows.items || [],
+      ["id", "status", "job_no", "lock_state", "window_limit", "window_frozen", "frozen_at_version"]);
     const sum = await MF.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    await MF.renderWindowLock();
   }
   function bind() {
     MF.wireChrome();
@@ -44,7 +46,10 @@
   function start() {
     bind();
     setTimeout(async () => {
-      try { await MF.boot(title); await refresh(); }
+      try {
+        await MF.boot(title); await refresh();
+        setInterval(() => refresh().catch(() => {}), 4000);
+      }
       catch (e) { MF.flash(e, true); }
     }, 50);
   }

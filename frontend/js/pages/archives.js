@@ -4,9 +4,21 @@
   const title = "归档展开";
   async function refresh() {
     const rows = await MF.get(api);
-    MF.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "arc_no"]);
+    MF.renderTable(document.getElementById("data-table"), rows.items || [],
+      ["id", "status", "arc_no", "job_no", "window_limit", "frozen_window_limit"]);
     const sum = await MF.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    const rec = await MF.get("/api/gate/reconcile");
+    document.getElementById("progress-box").textContent = JSON.stringify(rec.progress_card, null, 2);
+    document.getElementById("reconcile-box").innerHTML = (rec.archive_reconcile || []).map((r) =>
+      '<div class="chip ' + (r.severity === "red" ? "warn" : "ok") + '">' +
+      r.arc_no + " · " + (r.expandable ? "可展开" : "判红·禁假绿") +
+      "</div> <span class=\"muted\">申报窗" + r.claimed_window_limit +
+      " / 冻结窗" + r.frozen_window_limit + " / 正式窗" + r.formal_window_limit +
+      (r.shadow_window_limit != null ? " / 影子窗" + r.shadow_window_limit : "") +
+      " / " + r.job_lock_state + "</span><br/>"
+    ).join("");
+    await MF.renderWindowLock();
   }
   function bind() {
     MF.wireChrome();
@@ -44,7 +56,10 @@
   function start() {
     bind();
     setTimeout(async () => {
-      try { await MF.boot(title); await refresh(); }
+      try {
+        await MF.boot(title); await refresh();
+        setInterval(() => refresh().catch(() => {}), 4000);
+      }
       catch (e) { MF.flash(e, true); }
     }, 50);
   }

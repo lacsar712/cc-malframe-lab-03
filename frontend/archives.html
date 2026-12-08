@@ -8,7 +8,7 @@
 </head>
 <body class="mf-shell">
 <nav class="mf-bottom"><span class="brand">畸形字节流台</span>
-<a href="/samples.html">样本入库</a><a href="/frames.html">帧解析</a><a href="/inflate.html">压缩解压</a><a href="/archives.html">归档展开</a><a href="/checksums.html">校验核验</a><a href="/reports.html">对抗报告</a><a href="/releases.html">放行签发</a>
+<a href="/samples.html">样本入库</a><a href="/frames.html">帧解析</a><a href="/inflate.html">压缩解压</a><a href="/archives.html">归档展开</a><a href="/checksums.html">校验核验</a><a href="/reports.html">对抗报告</a><a href="/releases.html">放行签发</a><a href="/window.html">窗口策略</a>
 <button type="button" id="btn-logout">退出</button></nav>
   <div class="mf-main">
     <header class="mf-head">
@@ -17,6 +17,15 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card">
+      <h2>活跑锁 / 窗冻结 / 不停服指示</h2>
+      <div id="window-lock-bar" class="lock-bar">加载中…</div>
+    </section>
+    <section class="card">
+      <h2>归档进度卡片（冻结窗对账）</h2>
+      <pre id="progress-box" class="mono">加载中…</pre>
+      <div id="reconcile-box" class="muted"></div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>

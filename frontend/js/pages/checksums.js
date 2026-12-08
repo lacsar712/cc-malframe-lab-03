@@ -44,7 +44,13 @@
   function start() {
     bind();
     setTimeout(async () => {
-      try { await MF.boot(title); await refresh(); }
+      try {
+        await MF.boot(title); await refresh();
+        if (document.getElementById("window-lock-bar")) {
+          MF.renderWindowLock();
+          setInterval(() => MF.renderWindowLock().catch(() => {}), 4000);
+        }
+      }
       catch (e) { MF.flash(e, true); }
     }, 50);
   }
