@@ -104,45 +104,6 @@ window.MF = {
     bar.classList.remove("hidden");
     bar.classList.toggle("err", !!err);
     bar.textContent = String(msg && msg.message ? msg.message : msg);
-  },
-  // 活跑锁 / 窗冻结 / 不停服指示条：五页统一消费 /api/window/state
-  async renderWindowLock() {
-    const el = document.getElementById("window-lock-bar");
-    if (!el) return;
-    try {
-      const st = await this.get("/api/window/state");
-      const lock = st.lock || {};
-      const formal = st.formal || {};
-      const shadow = st.shadow || null;
-      const badges = [];
-      badges.push('<span class="chip ' + (lock.locked ? "warn" : "ok") + '">' +
-        (lock.locked ? "🔒 活跑锁：解压进行中 · 正式窗只读" : "🔓 无活跑 · 可调窗") + "</span>");
-      badges.push('<span class="chip">正式窗 ' + formal.window_limit + " @v" + formal.version + "</span>");
-      if (lock.locked) {
-        badges.push('<span class="chip" style="background:#1e3a8a;color:#bfdbfe">❄ 窗冻结：下游读 inflate_job 冻结窗</span>');
-      }
-      if (shadow) {
-        badges.push('<span class="chip" style="background:#78350f;color:#fde68a">影子窗 ' +
-          shadow.window_limit + "（" + shadow.state + "，未转正）</span>");
-      }
-      badges.push('<span class="chip ok" title="热修无需停服">🟢 不停服热修生效</span>');
-      if (lock.locked && lock.running_jobs && lock.running_jobs.length) {
-        badges.push('<span class="muted">活跑：' +
-          lock.running_jobs.map(j => j.job_no + "(冻窗" + j.window_limit + ")").join("，") + "</span>");
-      }
-      el.innerHTML = badges.join(" ");
-      el.dataset.locked = lock.locked ? "1" : "0";
-      el.dataset.formalVersion = formal.version;
-      return st;
-    } catch (e) {
-      el.innerHTML = '<span class="chip warn">窗口态读取失败：' + (e.message || e) + "</span>";
-      return null;
-    }
-  },
-  startWindowLockPolling(intervalMs) {
-    this.renderWindowLock();
-    const t = setInterval(() => this.renderWindowLock(), intervalMs || 4000);
-    return t;
   }
 };
 MF.wireChrome();

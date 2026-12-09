@@ -27,39 +27,13 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             "detail": ("已有记录" if ok else "尚无记录") + (f" · 引用={ref}" if ref else ""),
         })
     from services.rules import rules_bundle
-    from services.window_svc import state_bundle
-    from services.archives_svc import reconcile
-    window_state = state_bundle()
-    rec = reconcile()
-    window_checks = [
-        {
-            "title": "活跑锁",
-            "ok": True,
-            "detail": (
-                "活跑中：正式窗只读，改窗意图入影子列"
-                if window_state["lock"]["locked"]
-                else "空闲：闭解后可提升影子窗"
-            ),
-        },
-        {
-            "title": "归档冻结窗对账",
-            "ok": rec["progress_card"]["red"] == 0,
-            "detail": (
-                "归档均按 inflate_job 冻结窗对齐"
-                if rec["progress_card"]["red"] == 0
-                else f"{rec['progress_card']['red']}条偏窗归档判红，禁假绿"
-            ),
-        },
-    ]
     return {
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
-        "window": window_state,
-        "archive_reconcile": rec["archive_reconcile"],
         "readiness": {
-            "summary_zh": "编解码链齐套概览（含活跑锁/冻结窗联查）",
-            "checks": checks + window_checks,
+            "summary_zh": "编解码链齐套概览",
+            "checks": checks,
         },
     }
 

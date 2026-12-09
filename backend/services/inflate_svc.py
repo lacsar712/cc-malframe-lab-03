@@ -2,31 +2,20 @@
 """畸形字节流对抗编解码台 · 压缩层解压。"""
 from __future__ import annotations
 from typing import Any
-from db import RUNNING_STATUSES, audit, connect, now_iso
+from db import audit, connect, now_iso
 from services.policy import validate_status
-
-
-def _decorate(row: dict[str, Any]) -> dict[str, Any]:
-    """读出口派生锁态与互斥徽标：活跑徽与已闭徽禁并写。"""
-    status = str(row.get("status") or "")
-    is_live = status in RUNNING_STATUSES
-    row["lock_state"] = "live" if is_live else "closed"
-    row["live_badge"] = 1 if is_live else 0
-    row["closed_badge"] = 0 if is_live else 1
-    row["window_frozen"] = int(row.get("window_frozen") or 0)
-    return row
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM inflate_job ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [_decorate(dict(r)) for r in rows]
+    return [dict(r) for r in rows]
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:
     with connect() as conn:
         r = conn.execute("SELECT * FROM inflate_job WHERE id=?", (item_id,)).fetchone()
-    return _decorate(dict(r)) if r else None
+    return dict(r) if r else None
 
 
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
@@ -45,27 +34,17 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
-    # 客户端即使伪造 window_limit 也以服务端正式窗快照为准，活跑行冻结口径唯一
-    data.pop("window_limit", None)
     cols = ['job_no', 'frame_no', 'algo', 'ratio', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        formal = conn.execute(
-            "SELECT window_limit, version FROM window_policy WHERE is_formal=1 ORDER BY id LIMIT 1"
-        ).fetchone()
-        frozen_limit = int(formal["window_limit"]) if formal else None
-        frozen_version = int(formal["version"]) if formal else None
         cur = conn.execute(
-            "INSERT INTO inflate_job (" + ", ".join(cols) +
-            ", window_limit, window_frozen, frozen_at_version) VALUES (" + ph + ", ?, 1, ?)",
-            values + [frozen_limit, frozen_version],
+            "INSERT INTO inflate_job (" + ", ".join(cols) + ") VALUES (" + ph + ")",
+            values,
         )
         conn.commit()
         item_id = int(cur.lastrowid)
-    audit("inflate_job", item_id, "create",
-          f"压缩层解压写入（冻结窗 limit={frozen_limit}@v{frozen_version}）", actor)
+    audit("inflate_job", item_id, "create", "压缩层解压写入", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
@@ -84,16 +63,6 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
             "UPDATE inflate_job SET status=?, updated_at=? WHERE id=?",
             (status, now_iso(), item_id),
         )
-        # 进入活跑的瞬间重新冻结当前正式窗，确保“起活跑”与“冻窗”同一写口径
-        if status in RUNNING_STATUSES and str(old.get("status")) not in RUNNING_STATUSES:
-            formal = conn.execute(
-                "SELECT window_limit, version FROM window_policy WHERE is_formal=1 ORDER BY id LIMIT 1"
-            ).fetchone()
-            if formal:
-                conn.execute(
-                    "UPDATE inflate_job SET window_limit=?, window_frozen=1, frozen_at_version=? WHERE id=?",
-                    (int(formal["window_limit"]), int(formal["version"]), item_id),
-                )
         conn.commit()
     audit("inflate_job", item_id, "status", str(old.get("status")) + " -> " + status, actor)
     item = get_item(item_id)
@@ -108,23 +77,7 @@ def summarize() -> dict[str, Any]:
     for r in rows:
         st = str(r.get("status") or "未知")
         by[st] = by.get(st, 0) + 1
-    live = [r for r in rows if r.get("lock_state") == "live"]
-    from services.window_svc import state_bundle
-    ws = state_bundle()
-    return {
-        "title": "压缩层解压",
-        "total": len(rows),
-        "by_status": by,
-        "live_lock": {
-            "locked": bool(live),
-            "running_count": len(live),
-            "running_jobs": [{"id": r["id"], "job_no": r["job_no"],
-                              "frozen_window_limit": r.get("window_limit")} for r in live],
-        },
-        "formal_window": ws["formal"],
-        "shadow_window": ws["shadow"],
-        "read_convention": ws["read_convention"],
-    }
+    return {"title": "压缩层解压", "total": len(rows), "by_status": by}
 
 
 def page_bundle() -> dict[str, Any]:

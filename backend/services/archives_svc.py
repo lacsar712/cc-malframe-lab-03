@@ -34,38 +34,17 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
-    # 归档行窗边以解压主行冻结窗为唯一口径；客户端传值只作对账线索，不盖过冻结戳
-    client_window = data.pop("window_limit", None)
     cols = ['arc_no', 'job_no', 'inner_count', 'depth', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
     with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        job = conn.execute(
-            "SELECT window_limit, window_frozen, status FROM inflate_job WHERE job_no=? ORDER BY id DESC LIMIT 1",
-            (data.get("job_no"),),
-        ).fetchone()
-        if job and int(job["window_frozen"] or 0) == 1:
-            frozen_limit = int(job["window_limit"])
-        else:
-            formal = conn.execute(
-                "SELECT window_limit FROM window_policy WHERE is_formal=1 ORDER BY id LIMIT 1"
-            ).fetchone()
-            frozen_limit = int(formal["window_limit"]) if formal else None
-        # 客户端若显式给了窗边，保留为申报值参与对账；否则与冻结窗一致
-        try:
-            claimed = int(client_window) if client_window not in (None, "") else frozen_limit
-        except (TypeError, ValueError):
-            claimed = frozen_limit
         cur = conn.execute(
-            "INSERT INTO archive_expand (" + ", ".join(cols) +
-            ", window_limit, frozen_window_limit) VALUES (" + ph + ", ?, ?)",
-            values + [claimed, frozen_limit],
+            "INSERT INTO archive_expand (" + ", ".join(cols) + ") VALUES (" + ph + ")",
+            values,
         )
         conn.commit()
         item_id = int(cur.lastrowid)
-    audit("archive_expand", item_id, "create",
-          f"归档展开写入（申报窗={claimed} 冻结窗={frozen_limit}）", actor)
+    audit("archive_expand", item_id, "create", "归档展开写入", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
@@ -98,81 +77,7 @@ def summarize() -> dict[str, Any]:
     for r in rows:
         st = str(r.get("status") or "未知")
         by[st] = by.get(st, 0) + 1
-    rec = reconcile()
-    return {
-        "title": "归档展开",
-        "total": len(rows),
-        "by_status": by,
-        "progress_card": rec["progress_card"],
-        "red_count": sum(1 for r in rec["archive_reconcile"] if r["severity"] == "red"),
-    }
-
-
-def reconcile() -> dict[str, Any]:
-    """归档进度对账：唯一读法是解压主行冻结窗。
-
-    可展开(expandable)仅当归档申报窗 == 该 job_no 活跑行冻结窗；活改的影子窗/现行正式窗
-    都不参与判定，避免把活改刷成“可展开”假绿。
-    """
-    from services.window_svc import formal_window, pending_shadow
-    with connect() as conn:
-        arcs = conn.execute(
-            "SELECT * FROM archive_expand ORDER BY id DESC LIMIT 500"
-        ).fetchall()
-        jobs = {
-            r["job_no"]: dict(r)
-            for r in conn.execute(
-                "SELECT job_no, status, window_limit, window_frozen, frozen_at_version"
-                " FROM inflate_job ORDER BY id"
-            ).fetchall()
-        }
-        formal = formal_window(conn)
-        shadow = pending_shadow(conn)
-    formal_limit = int(formal["window_limit"])
-    shadow_limit = int(shadow["window_limit"]) if shadow else None
-    out_rows: list[dict[str, Any]] = []
-    red = 0
-    expandable = 0
-    for r in arcs:
-        arc = dict(r)
-        job = jobs.get(arc["job_no"])
-        frozen_limit = int(arc["frozen_window_limit"]) if arc.get("frozen_window_limit") is not None else (
-            int(job["window_limit"]) if job and job.get("window_limit") is not None else formal_limit
-        )
-        claimed = arc.get("window_limit")
-        claimed = int(claimed) if claimed is not None else frozen_limit
-        match_frozen = claimed == frozen_limit
-        is_expandable = bool(match_frozen)
-        if is_expandable:
-            expandable += 1
-        else:
-            red += 1
-        out_rows.append({
-            "arc_no": arc["arc_no"],
-            "job_no": arc["job_no"],
-            "status": arc["status"],
-            "claimed_window_limit": claimed,
-            "frozen_window_limit": frozen_limit,
-            "effective_window_limit": frozen_limit,
-            "formal_window_limit": formal_limit,
-            "shadow_window_limit": shadow_limit,
-            "job_lock_state": ("live" if job and job.get("status") == "进行中" else "closed"),
-            "match_frozen": match_frozen,
-            "expandable": is_expandable,
-            "severity": "green" if is_expandable else "red",
-        })
-    return {
-        "title": "归档进度对账（冻结窗唯一口径）",
-        "archive_reconcile": out_rows,
-        "progress_card": {
-            "total": len(out_rows),
-            "expandable": expandable,
-            "red": red,
-            "formal_window_limit": formal_limit,
-            "shadow_window_limit": shadow_limit,
-            "convention": "expandable 仅按 inflate_job 冻结窗判定，影子窗不参与",
-        },
-    }
+    return {"title": "归档展开", "total": len(rows), "by_status": by}
 
 
 def page_bundle() -> dict[str, Any]:
