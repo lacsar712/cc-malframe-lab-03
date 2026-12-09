@@ -48,6 +48,13 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
+    # malframe-03：新建即“进行中”的解压单直接上活跑锁并冻结当前窗边
+    if str(item.get("status") or "") == "进行中":
+        try:
+            from services import window_svc
+            window_svc.sync_job(item, actor)
+        except Exception:
+            pass
     return item
 
 
@@ -68,6 +75,13 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
+    # malframe-03：解压状态机驱动窗口活跑锁——置“进行中”即冻结窗边，离开即闭解放行
+    try:
+        from services import window_svc
+        window_svc.sync_job(item, actor)
+    except Exception:
+        # 窗口子系统异常不得阻断原工序状态写入（锁判定在窗口写口另有硬闸）
+        pass
     return item
 
 

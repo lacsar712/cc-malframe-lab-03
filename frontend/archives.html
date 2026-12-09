@@ -8,15 +8,33 @@
 </head>
 <body class="mf-shell">
 <nav class="mf-bottom"><span class="brand">畸形字节流台</span>
-<a href="/samples.html">样本入库</a><a href="/frames.html">帧解析</a><a href="/inflate.html">压缩解压</a><a href="/archives.html">归档展开</a><a href="/checksums.html">校验核验</a><a href="/reports.html">对抗报告</a><a href="/releases.html">放行签发</a>
+<a href="/samples.html">样本入库</a><a href="/frames.html">帧解析</a><a href="/inflate.html">压缩解压</a><a href="/window.html">窗口策略</a><a href="/archives.html">归档展开</a><a href="/checksums.html">校验核验</a><a href="/reports.html">对抗报告</a><a href="/releases.html">放行签发</a>
 <button type="button" id="btn-logout">退出</button></nav>
-  <div class="mf-main">
+  <div class="mf-main" data-wl-page>
     <header class="mf-head">
       <h1>归档展开</h1>
       <p class="muted">样本入库 → 魔数帧解析 → 压缩解压 → 归档展开 → 校验核验 → 对抗报告 → 放行签发</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card wl-archive-card" id="wl-archives-card">
+      <div class="card-head">
+        <h2>归档进度卡片 · 活跑锁对账</h2>
+        <div class="wl-markers" data-wl-markers><span class="chip">活跑锁</span><span class="chip wl-freeze">窗冻结</span><span class="chip wl-hot">不停服热修</span></div>
+      </div>
+      <div data-wl-banner><p class="muted">正在读取活跑锁与归档对账…</p></div>
+      <div class="wl-toolbar">
+        <button type="button" class="btn-ghost" data-wl-refresh>刷新归档进度对账</button>
+        <a class="wl-link" href="/window.html">窗口策略附页 →</a>
+        <span class="muted">可展开态由服务端对账裁定；活改影子窗不会刷成假绿</span>
+      </div>
+      <h3 class="wl-subhead">归档进度卡片</h3>
+      <div data-wl-view="cards"></div>
+      <h3 class="wl-subhead">现行灯（同一键唯一现行）</h3>
+      <div data-wl-view="lights"></div>
+    </section>
+
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
@@ -62,5 +80,6 @@
   </div>
   <script src="/static/js/common.js"></script>
   <script src="/static/js/pages/archives.js"></script>
+  <script src="/static/js/window_lock.js"></script>
 </body>
 </html>

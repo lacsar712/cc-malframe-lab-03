@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>畸形字节流台 · 窗口策略附页</title>
+  <link rel="stylesheet" href="/static/css/malframe.css" />
+</head>
+<body class="mf-shell">
+<nav class="mf-bottom"><span class="brand">畸形字节流台</span>
+<a href="/samples.html">样本入库</a><a href="/frames.html">帧解析</a><a href="/inflate.html">压缩解压</a><a href="/window.html">窗口策略</a><a href="/archives.html">归档展开</a><a href="/checksums.html">校验核验</a><a href="/reports.html">对抗报告</a><a href="/releases.html">放行签发</a>
+<button type="button" id="btn-logout">退出</button></nav>
+  <div class="mf-main" data-wl-page data-wl-hot-button>
+    <header class="mf-head">
+      <h1>窗口策略附页 · 滑窗上限</h1>
+      <p class="muted">样本入库 → 魔数帧解析 → 压缩解压 → <strong>窗口策略（活跑锁/窗冻结）</strong> → 归档展开 → 校验核验 → 对抗报告 → 放行签发</p>
+      <p id="session-banner" class="muted">加载会话…</p>
+    </header>
+    <div id="flash-bar" class="flash hidden"></div>
+
+    <section class="card wl-policy-card">
+      <div class="card-head">
+        <h2>窗口策略 · 正式窗边（滑窗上限）</h2>
+        <div class="wl-markers" data-wl-markers><span class="chip">活跑锁</span><span class="chip wl-freeze">窗冻结</span><span class="chip wl-hot">不停服热修</span></div>
+      </div>
+      <div data-wl-banner class="wl-banner-mount"><p class="muted">正在读取活跑锁状态…</p></div>
+      <div data-wl-hotbar class="wl-hotbar-mount"></div>
+
+      <form id="wl-form" class="grid-form wl-form" data-wl-form data-wl-key="slide_window_max" data-write-only>
+        <label>滑窗上限（字节 · 正式窗边）
+          <input data-wl-value name="window_max" type="number" min="256" max="1048576" step="1" required />
+        </label>
+        <label>修订说明<input data-wl-note name="note" type="text" maxlength="200" placeholder="例如：活跑闭解后调整" /></label>
+        <input type="hidden" data-wl-version name="expected_version" />
+        <button type="submit" data-wl-submit data-write-only>提交新滑窗上限</button>
+        <p class="wl-form-hint muted" data-wl-form-hint style="grid-column:1/-1"></p>
+      </form>
+      <div id="wl-conflict" data-wl-conflict data-for="wl-form"></div>
+
+      <div class="wl-toolbar">
+        <button type="button" class="btn-ghost" data-wl-refresh>刷新窗口对账</button>
+        <span class="muted">三页同读 <code>/api/window/state</code>；提交带 expected_version，双终端抢改由 CAS 裁定</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>现行灯 · 同一键唯一现行</h2>
+      <div data-wl-view="lights"></div>
+    </section>
+
+    <section class="card">
+      <h2>窗口边对账（正式窗列 × 活跑冻结窗 × 影子窗）</h2>
+      <div data-wl-view="reconcile"></div>
+      <p class="muted" style="margin-top:8px">口径：活跑中两侧只读冻结窗拒因；闭解后统一收敛现行。活改影子窗永不充当正式窗边；页上对不上即失败。</p>
+    </section>
+
+    <section class="card">
+      <h2>归档进度卡片（同读窗口状态口）</h2>
+      <div data-wl-view="cards"></div>
+    </section>
+
+    <section class="card">
+      <h2>改窗台账（拒绝 / 争用 / 生效）</h2>
+      <div data-wl-view="log"></div>
+    </section>
+
+    <section class="card">
+      <h2>阻断队列</h2>
+      <div id="triage-hint" class="muted">加载中…</div>
+    </section>
+  </div>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/pages/window.js"></script>
+  <script src="/static/js/window_lock.js"></script>
+</body>
+</html>
